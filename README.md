@@ -1,5 +1,5 @@
 # ZKInfra
-This repo contains the code for my rewrite of [ZkInfra](https://github.com/ZeroK-RTS/Zero-K-Infrastructure).
+This repo contains the code for my rewrite of [Zero-K-Infrastructure](https://github.com/ZeroK-RTS/Zero-K-Infrastructure).
 
 While the original repo is very mature and stable, with 2 decades of bug fixes and improvements, it is built on top of heavily outdated technologies and coding practices.
 
