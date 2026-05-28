@@ -1,0 +1,351 @@
+﻿using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Zk.Core;
+using Zk.Core.ISpringieService;
+
+namespace Zk.Data.Ef.WHR
+{
+    public class RatingSystems
+    {
+        public static Dictionary<RatingCategory, WholeHistoryRating> whr = new Dictionary<RatingCategory, WholeHistoryRating>();
+
+        public static readonly IEnumerable<RatingCategory> ratingCategories = Enum.GetValues(typeof(RatingCategory)).Cast<RatingCategory>();
+
+        private static HashSet<int> processedBattles = new HashSet<int>();
+
+        public static bool Initialized { get; private set; }
+
+        private static object processingLock = new object();
+
+        public static void Init()
+        {
+            Trace.TraceInformation("WHR: Initializing Rating Systems..");
+            Initialized = false;
+            ratingCategories.ForEach(category => whr[category] = new WholeHistoryRating(category));
+
+            Task.Factory.StartNew(() => {
+                lock (processingLock)
+                {
+                    try
+                    {
+                        using (ZkDataContext data = new ZkDataContext(new DbContextOptions<ZkDataContext>()))
+                        {
+                            int battles = 0;
+                            data.Database.SetCommandTimeout(240);
+                            for (int month = 10*12; month > 0; month--)
+                            {
+                                DateTime minStartTime = DateTime.Now.AddMonths(-month);
+                                DateTime maxStartTime = DateTime.Now.AddMonths(-month + 1);
+                                foreach (SpringBattle b in data.SpringBattles
+                                        .Where(x => x.StartTime > minStartTime && x.StartTime < maxStartTime)
+                                        .Include(x => x.SpringBattlePlayers)
+                                        .AsNoTracking()
+                                        .OrderBy(x => x.StartTime))
+                                {
+                                    battles++;
+                                    ProcessBattle(b);
+                                }
+                            }
+                            Trace.TraceInformation("WHR: Read " + battles + " battles from database.");
+                            Initialized = true;
+                            whr.Values.ForEach(w => w.UpdateRatings());
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Trace.TraceError("WHR: Error reading battles from DB" + ex);
+                    }
+                }
+            });
+        }
+
+        public static IEnumerable<IRatingSystem> GetRatingSystems()
+        {
+            return whr.Values;
+        }
+
+        public static IRatingSystem GetRatingSystem(RatingCategory category)
+        {
+            if (!whr.ContainsKey(category))
+            {
+                Trace.TraceWarning("WHR: Unknown category " + category + " " + new StackTrace());
+                return whr[RatingCategory.MatchMaking];
+            }
+            return whr[category];
+        }
+
+        private static int latestBattle;
+        
+        
+
+        //Processes new SpringBattle and determines applicable ratings
+        public static void ProcessResult(SpringBattle battle, SpringBattleContext result, PendingDebriefing partialDebriefing)
+        {
+            if (!Initialized) return;
+            ProcessBattle(battle, debriefing: partialDebriefing);
+        }
+
+        public static void FillApplicableRatings(SpringBattle battle, SpringBattleContext result)
+        {
+            battle.ApplicableRatings = 0;
+            if (battle.HasBots) return;
+            if (battle.IsMission) return;
+            if (battle.SpringBattlePlayers?.Where(x => !x.IsSpectator).Select(x => x.AllyNumber).Distinct().Count() < 2) return;
+            if (battle.ResourceByMapResourceID?.MapIsSpecial == true) return;
+            
+            //only count balanced custom matches for elo
+            if (battle.Mode == AutohostMode.None && battle.SpringBattlePlayers?.Where(x => !x.IsSpectator).GroupBy(x => x.AllyNumber).Select(x => x.Count()).Distinct().Count() > 1) return;
+            if (battle.Duration < GlobalConst.MIN_DURATION_FOR_ELO) return;
+
+            //don't mark battles for ratings if they can't be rated
+            ICollection<int> winners = battle.SpringBattlePlayers.Where(p => p.IsInVictoryTeam && !p.IsSpectator).Select(p => (p.AccountID)).Distinct().ToList();
+            ICollection<int> losers = battle.SpringBattlePlayers.Where(p => !p.IsInVictoryTeam && !p.IsSpectator).Select(p => (p.AccountID)).Distinct().ToList();
+            if (winners.Count == 0 || losers.Count == 0 || winners.Intersect(losers).Count() != 0) return;
+
+            battle.ApplicableRatings |= (RatingCategoryFlags)result.LobbyStartContext.ApplicableRating;
+            //Optionally add other flags here, like a casual or overall rating
+        }
+
+        private static void ProcessBattle(SpringBattle battle, PendingDebriefing debriefing = null)
+        {
+            lock (processingLock)
+            {
+                if (debriefing != null)
+                {
+                    var cat = ratingCategories.Where(c => IsCategory(battle, c));
+                    if (cat.Any()) whr[cat.First()].AttachResultReporting(battle.SpringBattleID, debriefing);
+                    else debriefing.debriefingConsumer.Invoke(debriefing.partialDebriefing);
+                }
+
+                int battleID = -1;
+                try
+                {
+                    battleID = battle.SpringBattleID;
+                    if (processedBattles.Contains(battleID)) return;
+                    processedBattles.Add(battleID);
+                    ratingCategories.Where(c => IsCategory(battle, c)).ForEach(c => whr[c].ProcessBattle(battle));
+                    latestBattle = battleID;
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError("WHR: Error processing battle (B" + battleID + ")" + ex);
+                }
+            }
+        }
+
+        private static Dictionary<int, Tuple<int, int, int>> factionCache = new Dictionary<int, Tuple<int, int, int>>();
+
+        public static Tuple<int, int> GetPlanetwarsFactionStats(int factionID)
+        {
+            try
+            {
+                int count, skill;
+                if (!factionCache.ContainsKey(factionID) || factionCache[factionID].Item1 != latestBattle)
+                {
+                    var maxAge = DateTime.UtcNow.AddDays(-7);
+                    var rating = RatingCategory.Planetwars;
+                    using (var db = new ZkDataContext(new DbContextOptions<ZkDataContext>()))
+                    {
+                        IQueryable<Account.Account> players;
+                        if (MiscVar.PlanetWarsMode == PlanetWarsModes.PreGame)
+                        {
+                            players = db.Accounts.Where(x => x.LastLogin > maxAge && x.FactionID == factionID);
+                            rating = RatingCategory.Casual;
+                        }
+                        else
+                        {
+                            players = db.Accounts.Include(x => x.PlanetWarsProfile).Where(x => x.PlanetWarsProfile.PwAttackPoints > 0 && x.FactionID == factionID);
+                        }
+                        count = players.Count();
+                        skill = (int)Math.Round(count > 0 ? players.SelectMany(x => x.AccountRatings).Where(x => x.RatingCategory == rating).Select(x => x.RealElo).DefaultIfEmpty(WholeHistoryRating.DefaultRating.RealElo).Average() : WholeHistoryRating.DefaultRating.RealElo);
+                        factionCache[factionID] = new Tuple<int, int, int>(latestBattle, count, skill);
+                    }
+                }
+                count = factionCache[factionID].Item2;
+                skill = factionCache[factionID].Item3;
+                return new Tuple<int, int>(count, skill);
+            }catch(Exception ex)
+            {
+                Trace.TraceError("WHR failed to calculate faction stats " + ex);
+                return new Tuple<int, int>(-1, -1);
+            }
+        }
+
+        public static int ConvertDateToDays(DateTime date)
+        {
+            return (int)(date.ToUniversalTime().Subtract(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalDays / 1);
+        }
+        public static DateTime ConvertDaysToDate(int days)
+        {
+            return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(days);
+        }
+
+        private static bool IsCategory(SpringBattle battle, RatingCategory category)
+        {
+            int battleID = -1;
+            try
+            {
+                if (battle.HasBots) return false;
+                battleID = battle.SpringBattleID;
+                switch (category)
+                {
+                    case RatingCategory.Casual:
+                        return battle.ApplicableRatings.HasFlag(RatingCategoryFlags.Casual);
+                    case RatingCategory.MatchMaking:
+                        return battle.ApplicableRatings.HasFlag(RatingCategoryFlags.MatchMaking);
+                    case RatingCategory.Planetwars:
+                        return battle.ApplicableRatings.HasFlag(RatingCategoryFlags.Planetwars);
+                }
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("WHR: Error while checking battle category (B" + battleID + ")" + ex);
+            }
+            return false;
+        }
+    }
+    
+    public class PendingDebriefing
+    {
+        public Action<BattleDebriefing> debriefingConsumer;
+        public BattleDebriefing partialDebriefing;
+        public SpringBattle battle;
+    }
+
+}
+
+public class BattleDebriefing
+{
+    public Dictionary<string, DebriefingUser> DebriefingUsers { get; set; } = new Dictionary<string, DebriefingUser>();
+    public string ChatChannel { get; set; }
+    public string Message { get; set; }
+    public int ServerBattleID { get; set; }
+    public string Url { get; set; }
+    public string RatingCategory { get; set; } = "Unrated";
+
+    public class DebriefingAward
+    {
+        public string Description { get; set; }
+        public string Key { get; set; }
+        public double? Value { get; set; }
+    }
+
+    public class DebriefingUser
+    {
+        public int AllyNumber { get; set; }
+        public object Awards { get; set; }
+        public float EloChange { get; set; }
+        public bool IsInVictoryTeam { get; set; }
+        public bool IsLevelUp { get; set; }
+        public bool IsRankup { get; set; }
+        public bool IsRankdown { get; set; }
+        public float NewElo { get; set; }
+        public float NextRankElo { get; set; }
+        public float PrevRankElo { get; set; }
+        public int NewRank { get; set; }
+        public int LoseTime { get; set; }
+        public int XpChange { get; set; }
+        public int NewXp { get; set; }
+        public int NextLevelXp { get; set; }
+        public int PrevLevelXp { get; set; }
+        public int AccountID { get; set; }
+    }
+}
+    public class SpringBattleContext
+    {
+        public List<BattlePlayerResult> ActualPlayers = new List<BattlePlayerResult>();
+        public List<string> PlayersUnreadyOnStart = new List<string>();
+
+        public int Duration;
+        public string EngineBattleID;
+
+        public string EngineVersion;
+
+        public bool GameEndedOk;
+        public DateTime? IngameStartTime;
+
+        public string IpAddress;
+
+        public bool IsTimeoutForceStarted;
+        public bool IsForceStarted;
+
+        public bool IsCheating;
+
+        public bool IsCrash;
+
+        public bool IsHosting;
+        public LobbyHostingContext LobbyStartContext = new LobbyHostingContext();
+
+        public int MissionFrame;
+        public int? MissionScore;
+        public string MissionVars;
+        public string MyPassword;
+        public string MyUserName;
+
+        public List<string> OutputExtras = new List<string>();
+        public int Port;
+        public string ReplayName;
+        public DateTime StartTime;
+
+        public bool WasKilled;
+
+
+        public BattlePlayerResult GetOrAddPlayer(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null; // we don't want to add null players
+
+            var ret = ActualPlayers.FirstOrDefault(y => y.Name == name);
+            if (ret == null)
+            {
+                ret = new BattlePlayerResult(name) { IsSpectator = true, };
+                ActualPlayers.Add(ret);
+            }
+            return ret;
+        }
+
+
+        public void SetForConnecting(string ip, int port, string myUser, string myPassword, string engineVersion)
+        {
+            IsHosting = false;
+            IpAddress = ip;
+            Port = port;
+            MyUserName = myUser;
+            MyPassword = myPassword;
+            EngineVersion = engineVersion;
+        }
+
+        public void SetForHosting(LobbyHostingContext startContext,
+            string ip,
+            int? port,
+            string myUser,
+            string myPassword)
+        {
+            LobbyStartContext = startContext;
+            EngineVersion = startContext.EngineVersion;
+            IsHosting = true;
+            IpAddress = ip ?? "127.0.0.1";
+            Port = port ?? 8452;
+            MyUserName = myUser;
+            MyPassword = myPassword;
+            ActualPlayers =
+                LobbyStartContext.Players.Select(
+                    x =>
+                        new BattlePlayerResult(x.Name)
+                        {
+                            AllyNumber = x.AllyID,
+                            IsSpectator = x.IsSpectator,
+                            IsVictoryTeam = false,
+                            IsIngameReady = false,
+                            IsIngame = false,
+                        }).ToList();
+        }
+
+
+        public void SetForSelfHosting(string engineVersion)
+        {
+            IsHosting = true;
+            EngineVersion = engineVersion;
+            IpAddress = "127.0.0.1";
+            Port = 8452;
+        }
+    }
