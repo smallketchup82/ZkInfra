@@ -1,7 +1,7 @@
 # ZKInfra
 This repo contains the code for my rewrite of [Zero-K-Infrastructure](https://github.com/ZeroK-RTS/Zero-K-Infrastructure).
 
-While the original repo is very mature and stable, with 2 decades of bug fixes and improvements, it is built on top of heavily outdated technologies and coding practices.
+While the original repo is very mature and stable, with 2 decades of bug fixes and improvements, it is built on top of heavily outdated technologies and coding practices. This repo aims to modernize the infrastructure codebase, with a focus on modularity, performance, and scalability.
 
 ## Major Changes
 - Core infrastructure is now based on .NET 10
