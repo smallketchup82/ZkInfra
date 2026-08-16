@@ -1,7 +1,6 @@
-namespace Zk.Data
+namespace Zk.Data;
+
+public interface IEntityBeforeChange
 {
-    public interface IEntityBeforeChange
-    {
-        void BeforeChange(ZkDataContext.ZkEntityEntry entry);
-    }
+    void BeforeChange(ZkDataContext.ZkEntityEntry entry);
 }

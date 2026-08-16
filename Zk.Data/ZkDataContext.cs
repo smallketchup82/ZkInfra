@@ -1,9 +1,15 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
-using Zk.Data.Ef;
 using Zk.Data.Ef.Account;
 using Zk.Data.Ef.Campaign;
+using Zk.Data.Ef.Commander;
 using Zk.Data.Ef.Forum;
+using Zk.Data.Ef.Polls;
+using Zk.Data.Ef.Resources;
+
+using Zk.Core.Domain.PlanetWars;
+using Zk.Core.Domain.PlanetWars.Planets;
+using Zk.Core.Domain.Social.Factions;
 
 namespace Zk.Data;
 
@@ -11,7 +17,7 @@ public partial class ZkDataContext(DbContextOptions<ZkDataContext> options) : Db
 {
     public DbSet<AbuseReport> AbuseReports { get; set; }
     public DbSet<Account> Accounts { get; set; }
-    public DbSet<AccountPlanetWarsProfile> AccountPlanetWarsProfiles { get; set; }
+    public DbSet<PlayerMetagameProfile> PlayerMetagameProfiles { get; set; }
     public DbSet<AccountBattleAward> AccountBattleAwards { get; set; }
     public DbSet<AccountCampaignJournalProgress> AccountCampaignJournalProgress { get; set; }
     public DbSet<AccountCampaignProgress> AccountCampaignProgress { get; set; }
@@ -877,6 +883,7 @@ public partial class ZkDataContext(DbContextOptions<ZkDataContext> options) : Db
         modelBuilder.Entity<Unlock>()
             .HasOne(e => e.CommanderDecorationIcon)
             .WithOne(e => e.Unlock)
+            .HasForeignKey<CommanderDecorationIcon>(e => e.DecorationUnlockID)
             .IsRequired();
 
         modelBuilder.Entity<Unlock>()

@@ -1,21 +1,48 @@
-# ZKInfra
+# ZkInfraNeo
 This repo contains the code for my rewrite of [Zero-K-Infrastructure](https://github.com/ZeroK-RTS/Zero-K-Infrastructure).
+
+The new system is referred to as **ZkInfraNeo** or **Neo**. The .NET Framework reference system is
+referred to as the **legacy server** or **legacy**.
+
+## Project Documentation
+
+Before contributing or making architectural changes, read:
+
+- [`PLANNING.md`](PLANNING.md) for the project mission, fixed constraints, target layout, current
+  state, technology direction, definitions of done, and phased roadmap.
+- [`docs/LEGACY_PROTOCOL.md`](docs/LEGACY_PROTOCOL.md) for the unchanged-client TCP protocol,
+  ContentService/API compatibility surface, server loops, and external process boundaries.
+- [`docs/GAME_ENGINE_CONTRACT.md`](docs/GAME_ENGINE_CONTRACT.md) for Spring start data, Zero-K game
+  modoptions/player keys, and game-to-host result events.
+- [`docs/MIGRATION_MATRIX.md`](docs/MIGRATION_MATRIX.md) for the living legacy-to-target inventory,
+  evidence-based status, unresolved decisions, and current work queue.
+
+The project is currently in its domain-discovery and modernization phase. Several server, data,
+and web files are legacy reference copies or scaffolds and should not be interpreted as completed
+target architecture merely because they exist.
 
 While the original repo is very mature and stable, with 2 decades of bug fixes and improvements, it is built on top of heavily outdated technologies and coding practices. This repo aims to modernize the infrastructure codebase, with a focus on modularity, performance, and scalability.
 
-## Major Changes
-- Core infrastructure is now based on .NET 10
-- The entire codebase has been rewritten and adapted to follow modern coding practices and new OOP design patterns.
-  - Entire codebase is designed with an N-Tier architecture and Domain-Driven Design (DDD) architecture.
-  - This means that the code is now organized into layers (Presentation, Application, Domain, Infrastructure), with clear boundaries between different parts of the system and a focus on the core business logic.
-  - This better distinction of concerns allows for better maintainability, scalability, and testability of the codebase. It also makes the codebase more navigable and easier to understand for new developers.
-- Server code now predominantly uses a Service-Oriented Architecture (SOA) approach, where the business logic is encapsulated in services that can be easily reused and tested.
-- Server code has been decoupled from the database models. This means that the server code no longer has direct dependencies on the database models, making it easier to maintain and test.
-- Overall less dependence on static classes and methods, with an emphasis on dependency injection and inversion of control.
-- Database code has been rewritten with an emphasis on asynchronous programming. This allows for better performance and scalability.
-- The database has been rewritten with first-class compatibility with PostgreSQL.
-- The new codebase is designed to be multi-platform both in development and deployment. This means that the server can be run on Linux, and the current dev team won't have to pay for a Windows license to run the server anymore. The codebase is also designed to be easily deployable on cloud platforms like AWS and Azure, which often have better support for Linux-based applications and allow for better scalability.
+## Target Direction
+
+- Build the new infrastructure on .NET 10.
+- Organize the solution using Clean Architecture, DDD, and clear Presentation, Application,
+  Domain, and Infrastructure boundaries.
+- Keep domain models separate from database records, wire contracts, and web DTOs.
+- Replace mutable global state with dependency injection and explicitly owned concurrent state.
+- Use asynchronous, cancellable I/O throughout database, network, process, and HTTP boundaries.
+- Use EF Core with PostgreSQL as a first-class persistence target.
+- Support Linux and other practical development/deployment environments rather than requiring a
+  Windows server.
+- Preserve compatibility with the existing game client and modernize the website faithfully with
+  Blazor and Tailwind CSS.
+
+These are migration goals, not claims that every layer is already implemented. Consult the
+migration matrix for evidence-based status.
 
 ## Notes
-- Secrets class has been deleted. Storing secrets in a database is a huge security risk (sql injection can lead to sensitive secrets being leaked). Secrets are now done through environment variables
-- The database schema has been highly redesigned, which might make it incompatible with the old database. A migration tool/script will need to be written to migrate the old database to the new schema. However, the new schema is much more efficient and better designed, so it is largely worth the effort.
+
+- Secrets must come from environment variables or an external secret provider and must not be
+  stored in source control or general application tables.
+- The target database schema will intentionally differ from the legacy schema. A repeatable,
+  rehearsed migration tool is therefore a required deliverable before cutover.

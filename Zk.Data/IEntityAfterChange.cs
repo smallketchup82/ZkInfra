@@ -1,7 +1,6 @@
-namespace Zk.Data
+namespace Zk.Data;
+
+public interface IEntityAfterChange
 {
-    public interface IEntityAfterChange
-    {
-        void AfterChange(ZkDataContext.ZkEntityEntry entry);
-    }
+    void AfterChange(ZkDataContext.ZkEntityEntry entry);
 }

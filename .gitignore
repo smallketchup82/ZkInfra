@@ -2,6 +2,18 @@ bin/
 obj/
 /packages/
 riderModule.iml
+
+# Local operating-system and IDE state
+.DS_Store
+**/.DS_Store
+.idea/
+.vs/
+*.sln.DotSettings.user
+*.user
+
+# Generated repository inventories
+structure.txt
+
 /_ReSharper.Caches/### JetBrains template
 # Covers JetBrains IDEs: IntelliJ, RubyMine, PhpStorm, AppCode, PyCharm, CLion, Android Studio, WebStorm and Rider
 # Reference: https://intellij-support.jetbrains.com/hc/en-us/articles/206544839

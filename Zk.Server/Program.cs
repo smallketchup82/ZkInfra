@@ -20,7 +20,7 @@ public partial class Program
                 throw new InvalidOperationException("give the password"),
                 b => { b.MigrationsAssembly("Zk.Data"); });
         });
-        builder.Services.AddScoped<AccountsService>();
+        builder.Services.AddScoped<AccountService>();
         builder.Services.AddControllers();
 
         #endregion
