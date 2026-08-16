@@ -1,13 +1,18 @@
 # Legacy Protocol and Server Behavior Reference
 
-> **Status:** Migration reference; source-verified in part, not yet an executable compatibility specification.
+> **Neo reset notice (2026-08-15):** Historical research only. Neo no longer assumes backward
+> compatibility. Statements below using “must,” “required,” or “preserve” describe the earlier
+> migration plan and do not bind Neo unless a current milestone or accepted ADR explicitly adopts
+> them. Do not implement this inventory wholesale.
+>
+> **Status:** Historical legacy reference; source-verified in part, not a Neo specification.
 >
 > **Primary legacy sources:** `Zero-K-Infrastructure/Shared/LobbyClient/Protocol`,
 > `Zero-K-Infrastructure/Shared/PlasmaShared/IContentService`,
 > `Zero-K-Infrastructure/ZkLobbyServer`, and relevant `Zero-K.info` controllers.
 >
-> **Target:** ZkInfraNeo (**Neo**), especially the future protocol contracts, application use cases,
-> infrastructure adapters, and `Zk.Server` transport layer.
+> **Possible future use:** Narrow behavior discovery, edge cases, and compatibility research for a
+> specifically approved Neo slice.
 
 This document describes the network protocols, serialization constraints, HTTP endpoints,
 state machines, process boundaries, and externally observable behavior that the .NET 10

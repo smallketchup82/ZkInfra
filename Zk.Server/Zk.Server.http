@@ -1,6 +1,0 @@
-@Zk.Server_HostAddress = http://localhost:5240
-
-GET {{Zk.Server_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

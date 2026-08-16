@@ -1,48 +1,58 @@
 # ZkInfraNeo
-This repo contains the code for my rewrite of [Zero-K-Infrastructure](https://github.com/ZeroK-RTS/Zero-K-Infrastructure).
 
-The new system is referred to as **ZkInfraNeo** or **Neo**. The .NET Framework reference system is
-referred to as the **legacy server** or **legacy**.
+ZkInfraNeo (**Neo**) is a from-scratch experiment in building a modern Zero-K server one complete,
+understood capability at a time.
 
-## Project Documentation
+## Current status
 
-Before contributing or making architectural changes, read:
+The `main` branch is intentionally documentation-only. The previous horizontal migration attempt
+was archived on the `alpha` branch at commit `451eb42` before its implementation was removed from
+`main`.
 
-- [`PLANNING.md`](PLANNING.md) for the project mission, fixed constraints, target layout, current
-  state, technology direction, definitions of done, and phased roadmap.
-- [`docs/LEGACY_PROTOCOL.md`](docs/LEGACY_PROTOCOL.md) for the unchanged-client TCP protocol,
-  ContentService/API compatibility surface, server loops, and external process boundaries.
-- [`docs/GAME_ENGINE_CONTRACT.md`](docs/GAME_ENGINE_CONTRACT.md) for Spring start data, Zero-K game
-  modoptions/player keys, and game-to-host result events.
-- [`docs/MIGRATION_MATRIX.md`](docs/MIGRATION_MATRIX.md) for the living legacy-to-target inventory,
-  evidence-based status, unresolved decisions, and current work queue.
+No solution or source project currently exists on `main`. This is deliberate: the next project
+will be created only when it is needed by the first executable milestone.
 
-The project is currently in its domain-discovery and modernization phase. Several server, data,
-and web files are legacy reference copies or scaffolds and should not be interpreted as completed
-target architecture merely because they exist.
+## Development approach
 
-While the original repo is very mature and stable, with 2 decades of bug fixes and improvements, it is built on top of heavily outdated technologies and coding practices. This repo aims to modernize the infrastructure codebase, with a focus on modularity, performance, and scalability.
+Neo is now developed through vertical slices:
 
-## Target Direction
+1. Choose a small, externally observable milestone.
+2. Implement it end to end with the minimum architecture it actually requires.
+3. Test and document the working behavior.
+4. Refactor only after the slice exposes a real abstraction or boundary.
+5. Continue from a codebase whose behavior and structure are understood.
 
-- Build the new infrastructure on .NET 10.
-- Organize the solution using Clean Architecture, DDD, and clear Presentation, Application,
-  Domain, and Infrastructure boundaries.
-- Keep domain models separate from database records, wire contracts, and web DTOs.
-- Replace mutable global state with dependency injection and explicitly owned concurrent state.
-- Use asynchronous, cancellable I/O throughout database, network, process, and HTTP boundaries.
-- Use EF Core with PostgreSQL as a first-class persistence target.
-- Support Linux and other practical development/deployment environments rather than requiring a
-  Windows server.
-- Preserve compatibility with the existing game client and modernize the website faithfully with
-  Blazor and Tailwind CSS.
+The first milestone is a successful, observable connection between Neo and a chosen client. It
+does not include accounts, EF Core, matchmaking, the website, or a speculative domain model.
 
-These are migration goals, not claims that every layer is already implemented. Consult the
-migration matrix for evidence-based status.
+Backward compatibility with the legacy server is no longer a default requirement. Legacy source
+is research material, not a template or an automatic specification for Neo.
 
-## Notes
+## Documentation
 
-- Secrets must come from environment variables or an external secret provider and must not be
-  stored in source control or general application tables.
-- The target database schema will intentionally differ from the legacy schema. A repeatable,
-  rehearsed migration tool is therefore a required deliverable before cutover.
+Read these before implementing anything:
+
+- [`PLANNING.md`](PLANNING.md) — canonical mission, constraints, vertical-slice method, milestones,
+  and rules for using legacy code.
+- [`docs/MIGRATION_MATRIX.md`](docs/MIGRATION_MATRIX.md) — living milestone/status and decision
+  matrix. The filename is retained for stable links, although it now tracks vertical delivery.
+- [`docs/decisions/0001-vertical-slice-restart.md`](docs/decisions/0001-vertical-slice-restart.md) —
+  accepted decision explaining the reset.
+- [`docs/LEGACY_PROTOCOL.md`](docs/LEGACY_PROTOCOL.md) — historical lobby/server protocol research;
+  not a binding Neo compatibility contract.
+- [`docs/GAME_ENGINE_CONTRACT.md`](docs/GAME_ENGINE_CONTRACT.md) — historical Spring/game boundary
+  research; not a binding Neo contract.
+
+## Repository terminology
+
+- **Neo** or **ZkInfraNeo**: the new implementation developed on `main`.
+- **Legacy** or **legacy server**: the .NET Framework implementation in
+  `Zero-K-Infrastructure`.
+- **Alpha**: the archived first modernization attempt on the `alpha` branch.
+
+## Copying policy
+
+Do not copy complete classes, entities, services, project layouts, or object graphs from legacy.
+Exceptionally difficult functional algorithms may be reused only after their inputs, outputs, and
+assumptions are understood and characterized. Reused algorithmic code must be isolated, attributed,
+tested, and adapted to Neo-owned types.

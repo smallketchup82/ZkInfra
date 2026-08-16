@@ -1,7 +1,11 @@
 # Neo ↔ Zero-K Game/Engine Contract
 
-> **Document role:** Compatibility guide for the boundary between ZkInfraNeo (Neo), the Spring
-> dedicated engine process, and the Zero-K game module.
+> **Neo reset notice (2026-08-15):** Historical research only. This document predates Neo's
+> vertical-slice restart and is not a binding compatibility contract. Its normative language
+> describes the earlier migration plan unless a future game-launch milestone adopts it explicitly.
+>
+> **Document role:** Reference for the legacy boundary between the server, Spring dedicated engine,
+> and the Zero-K game module.
 >
 > **Source checkout reviewed:** `Zero-K-Client/`, repository `ZeroK-RTS/Zero-K`, branch `master`,
 > commit `a50c653c5c74`.
